@@ -44,10 +44,12 @@ jobs:
       run: cargo fmt --all --check
 
     - name: Lint
-      run: cargo clippy --workspace --all-targets -- -D warnings
+      shell: bash
+      run: bash .github/scripts/run.sh cargo clippy --workspace --all-targets -- -D warnings
 
     - name: Test
-      run: cargo test --workspace
+      shell: bash
+      run: bash .github/scripts/run.sh cargo test --workspace --no-fail-fast
 
     # build.rs regenerates the C header from the exports; a stale committed header fails here.
     - name: Check the generated C header is up to date

@@ -84,7 +84,8 @@ jobs:
 
     - name: Test
       if: matrix.system == 'win-x64'
-      run: cargo test --workspace
+      shell: bash
+      run: bash .github/scripts/run.sh cargo test --workspace --no-fail-fast
 
     # As Rise.Library.csproj in the Windows app builds it.
     - name: Build
