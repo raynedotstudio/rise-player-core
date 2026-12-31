@@ -1,11 +1,12 @@
 //! Converting playlist entries between their written form and something the player can open.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use url::Url;
 
 use crate::media::formats::{classify_source, SourceKind};
 use crate::media::source::{is, kinds_of};
+use crate::text::same_ignoring_case;
 
 /// The URI written into an XSPF `<location>`: streams and other URIs as given, absolute local
 /// paths as percent-encoded `file://` URIs. Relative paths stay relative (valid relative URIs).
@@ -49,8 +50,28 @@ pub fn resolve(entry: &str, base_dir: &Path) -> Option<String> {
         }
     };
 
-    let path = path.canonicalize().ok().filter(|p| p.is_file())?;
-    Some(display_path(&path))
+    let real = path.canonicalize().ok().filter(|path| path.is_file())?;
+    let real = display_path(&real);
+    // The library knows a file by the way that it was reached. A linked folder, a mapped drive or
+    // a short name is therefore kept, and what is on the disk says only how the letters are cased.
+    let reached = without_steps(&path)
+        .filter(|path| path.is_file())
+        .map(|path| path.to_string_lossy().into_owned())
+        .filter(|reached| !same_ignoring_case(reached, &real));
+    Some(reached.unwrap_or(real))
+}
+
+/// The path without its `.` and `..`, links not being followed.
+fn without_steps(path: &Path) -> Option<PathBuf> {
+    let mut plain = PathBuf::new();
+    for part in std::path::absolute(path).ok()?.components() {
+        if part == Component::ParentDir {
+            plain.pop();
+        } else {
+            plain.push(part);
+        }
+    }
+    Some(plain)
 }
 
 /// Renders a canonical path the way the platform shows it (no `\\?\` prefix on Windows).
@@ -93,7 +114,7 @@ mod tests {
         let track = dir.join("sub dir").join("song.mp3");
         std::fs::write(&track, b"x").expect("write track");
         std::fs::write(dir.join("notes.txt"), b"x").expect("write notes");
-        let expected = display_path(&track.canonicalize().expect("canonical"));
+        let expected = track.to_string_lossy().into_owned();
 
         assert_eq!(
             resolve("sub dir/song.mp3", &dir).as_deref(),
@@ -102,6 +123,10 @@ mod tests {
         let uri = Url::from_file_path(&track).expect("file uri").to_string();
         assert_eq!(
             resolve(&uri, Path::new("/elsewhere")).as_deref(),
+            Some(expected.as_str())
+        );
+        assert_eq!(
+            resolve("sub dir/../sub dir/./song.mp3", &dir).as_deref(),
             Some(expected.as_str())
         );
         assert_eq!(resolve("missing.mp3", &dir), None);

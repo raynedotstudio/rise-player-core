@@ -420,7 +420,7 @@ extern "C" fn take(
     for frame in samples.chunks_exact(first.channels as usize) {
         let right = frame.get(1).unwrap_or(&frame[0]);
         pace.add([frame[0], *right], |samples| {
-            memory.add(samples.into_iter())
+            memory.add(samples.into_iter());
         });
     }
     0

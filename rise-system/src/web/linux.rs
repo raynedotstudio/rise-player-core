@@ -239,7 +239,7 @@ impl Open {
 
     fn open(&mut self, provider: Provider, url: &str, script: &str) -> Tried<()> {
         self.start_browser()?;
-        let made = self.ask("", "Target.createTarget", json!({ "url": "about:blank" }))?;
+        let made = self.ask("", "Target.createTarget", &json!({ "url": "about:blank" }))?;
         let target = text(&made["targetId"]);
         self.views.insert(
             provider,
@@ -254,12 +254,12 @@ impl Open {
             },
         );
         let to = json!({ "targetId": target, "flatten": true });
-        let session = text(&self.ask("", "Target.attachToTarget", to)?["sessionId"]);
+        let session = text(&self.ask("", "Target.attachToTarget", &to)?["sessionId"]);
         if let Some(view) = self.views.get_mut(&provider) {
             view.session.clone_from(&session);
         }
         for (method, parameters) in set_up(script, self.user_agent()) {
-            self.ask(&session, method, parameters)?;
+            self.ask(&session, method, &parameters)?;
         }
         self.go(provider, url)
     }
@@ -309,7 +309,7 @@ impl Open {
 
     /// Scripts of a page that is gone never answer.
     fn forget_running(&mut self, of: Option<Provider>) {
-        let is_gone = |provider: Provider| of.is_none_or(|of| of == provider);
+        let is_gone = |provider: Provider| of.map_or(true, |of| of == provider);
         let numbers: Vec<u64> = self
             .running
             .iter()
@@ -347,10 +347,14 @@ impl Open {
         self.started += 1;
         let browser = Browser::start(&program, &self.folder, self.started, self.to_itself.clone())?;
         self.browser = Some(browser);
-        let known = self.ask("", "Browser.getVersion", json!({}));
+        let known = self.ask("", "Browser.getVersion", &json!({}));
         let known = known.and_then(|about| {
             // Pages that open others, or that break down, are told of.
-            self.ask("", "Target.setDiscoverTargets", json!({ "discover": true }))?;
+            self.ask(
+                "",
+                "Target.setDiscoverTargets",
+                &json!({ "discover": true }),
+            )?;
             Ok(about)
         });
         match known {
@@ -375,8 +379,8 @@ impl Open {
     }
 
     /// Asks the browser, and handles all else that it says until the answer is there.
-    fn ask(&mut self, session: &str, method: &str, parameters: Value) -> Tried<Value> {
-        let number = self.tell(session, method, &parameters)?;
+    fn ask(&mut self, session: &str, method: &str, parameters: &Value) -> Tried<Value> {
+        let number = self.tell(session, method, parameters)?;
         let end = Instant::now() + PATIENCE;
         loop {
             let left = end.saturating_duration_since(Instant::now());
