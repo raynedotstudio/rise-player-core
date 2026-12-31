@@ -101,14 +101,14 @@ fn for_extension(command_line: &[String]) -> Option<ForExtension> {
 
 /// Each once, in the order they were given.
 fn targets(launch: &Launch) -> Vec<String> {
-    let given = match &launch.files {
-        Some(files) => files.clone(),
-        None if launch.arguments.trim().is_empty() => Vec::new(),
-        None => vec![launch.arguments.clone()],
-    };
-    let mut found = opened(&given);
-    if found.is_empty() {
-        found = opened(&launch.command_line);
+    let files = opened(launch.files.as_deref().unwrap_or_default());
+    if !files.is_empty() {
+        return files;
+    }
+    // Before the text, which can be the whole command line with the program's own path in it.
+    let found = opened(&launch.command_line);
+    if found.is_empty() && launch.files.is_none() {
+        return opened(std::slice::from_ref(&launch.arguments));
     }
     found
 }
@@ -144,17 +144,21 @@ mod tests {
     }
 
     #[test]
-    fn the_command_line_is_used_when_nothing_else_was_given() {
-        let started = |arguments: &str| {
+    fn the_command_line_is_used_before_the_text_of_it() {
+        let started = |arguments: &str, command_line: &[&str]| {
             plan(&Launch {
                 arguments: arguments.into(),
-                command_line: texts(&["--quiet", "x.mp3"]),
+                command_line: texts(command_line),
                 ..Launch::default()
             })
+            .targets
         };
-        assert_eq!(started("").targets, ["x.mp3"]);
-        assert_eq!(started("\"y.mp3\"").targets, ["y.mp3"]);
-        assert_eq!(started("nothing to play").targets, ["x.mp3"]);
+        let line = &["--quiet", "x.mp3"];
+        assert_eq!(started("", line), ["x.mp3"]);
+        assert_eq!(started("nothing to play", line), ["x.mp3"]);
+        assert_eq!(started(r#""C:\Rise\Rise.exe"  "x.mp3""#, line), ["x.mp3"]);
+        assert_eq!(started("\"y.mp3\"", &[]), ["y.mp3"]);
+        assert_eq!(started("\"y.mp3\"", &["--quiet"]), ["y.mp3"]);
     }
 
     #[test]
