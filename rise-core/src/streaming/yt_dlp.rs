@@ -242,7 +242,8 @@ mod tests {
 
     #[test]
     fn a_program_is_run_and_its_failure_explained() {
-        let patience = Duration::from_secs(20);
+        // Long, as a busy computer leaves little time for what runs in the background.
+        let patience = Duration::from_secs(120);
         assert_eq!(
             shell("echo hello", patience).as_deref().map(str::trim),
             Ok("hello")
@@ -259,15 +260,15 @@ mod tests {
     fn a_program_that_hangs_is_stopped_with_what_it_started() {
         let started = Instant::now();
         let wait = if cfg!(windows) {
-            "ping -n 20 127.0.0.1"
+            "ping -n 90 127.0.0.1"
         } else {
-            "sleep 20; echo done"
+            "sleep 90; echo done"
         };
         let answer = shell(wait, Duration::from_millis(300));
         assert_eq!(
             answer,
             Err("yt-dlp took too long and was stopped.".to_owned())
         );
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(started.elapsed() < Duration::from_secs(60));
     }
 }

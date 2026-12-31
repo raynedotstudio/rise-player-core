@@ -514,6 +514,8 @@ impl Store {
         let mut installed = self.installed().into_iter();
         let listing = installed.find(|listing| same_ignoring_case(&listing.id, id));
         let icon = listing.as_ref().and_then(|l| self.keep_icon(&l.id));
+        // As its folder is named: elsewhere than on Windows, `A` and `a` may be two folders.
+        let id = listing.as_ref().map_or(id, |listing| &listing.id);
         Ok(Removed {
             outcome: self.uninstall(id)?,
             glyph: listing.map(|listing| listing.glyph),
