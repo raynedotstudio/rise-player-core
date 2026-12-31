@@ -356,7 +356,7 @@ pub fn verify_folder(folder: &Path, signer: &Signer) -> CoreResult<Verified> {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use std::io::Cursor;
     use std::path::PathBuf;
     use std::sync::OnceLock;

@@ -179,7 +179,7 @@ fn read_entry(fields: &mut Fields<'_>) -> io::Result<Entry> {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use std::io::{Cursor, Write};
 
     use flate2::write::DeflateEncoder;

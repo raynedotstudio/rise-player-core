@@ -6,6 +6,7 @@ mod apple;
 mod artwork;
 mod catalog;
 mod connect;
+mod core_releases;
 mod details;
 mod devices;
 mod direct;

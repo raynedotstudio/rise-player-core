@@ -1128,6 +1128,14 @@ impl Question<'_> {
                 let current = text("current")?;
                 self.run(async move { c.newer_release(&current).await })
             }
+            // `folder` is where the app looks for a newer core than its own when it starts.
+            "newerCore" => self.try_run(async move { c.newer_core(crate::RISE_ABI_VERSION).await }),
+            "installCore" => {
+                let (url, folder) = (text("url")?, PathBuf::from(text("folder")?));
+                self.try_run(
+                    async move { c.install_core(&url, &folder, crate::RISE_ABI_VERSION).await },
+                )
+            }
 
             // What plays an item.
             "playable" => {

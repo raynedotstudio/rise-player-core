@@ -1,0 +1,129 @@
+# Abstract:
+#   Publishes the core for installed apps to update to, whenever the version in Cargo.toml is one that was not
+#   released yet. See "Releasing" in README.md.
+
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Cargo.toml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+
+  check:
+    name: Find what to release
+
+    if: github.repository_owner == 'raynedotstudio'
+
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      abi: ${{ steps.find.outputs.abi }}
+
+    steps:
+
+    - name: Checkout the repository
+      uses: actions/checkout@v4
+
+    - name: Find the version
+      id: find
+      env:
+        GH_TOKEN: ${{ github.token }}
+        HAS_KEY: ${{ secrets.RISE_RELEASE_KEY != '' }}
+      run: |
+        version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -1)
+        abi=$(sed -n 's/^pub const RISE_ABI_VERSION: u32 = \([0-9]*\);$/\1/p' rise-ffi/src/lib.rs)
+        if [ -z "$version" ] || [ -z "$abi" ]; then
+          echo "::error::The version or RISE_ABI_VERSION was not found."
+          exit 1
+        fi
+        if [ "$HAS_KEY" != true ]; then
+          echo "::notice::Nothing is released without the secret RISE_RELEASE_KEY."
+        elif gh release view "v$version" > /dev/null 2>&1; then
+          echo "::notice::Version $version is released already."
+        else
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "abi=$abi" >> "$GITHUB_OUTPUT"
+        fi
+
+  build:
+    name: Build (${{ matrix.system }})
+
+    needs: check
+    if: needs.check.outputs.version != ''
+
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - system: win-x64
+            target: x86_64-pc-windows-msvc
+          - system: win-arm64
+            target: aarch64-pc-windows-msvc
+          - system: win-x86
+            target: i686-pc-windows-msvc
+
+    steps:
+
+    - name: Checkout the repository
+      uses: actions/checkout@v4
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ matrix.target }}
+
+    - name: Test
+      if: matrix.system == 'win-x64'
+      run: cargo test --workspace
+
+    # As Rise.Library.csproj in the Windows app builds it.
+    - name: Build
+      run: cargo rustc --lib --crate-type cdylib --release -p rise-ffi --target ${{ matrix.target }}
+
+    - name: Package
+      shell: bash
+      env:
+        KEY: ${{ secrets.RISE_RELEASE_KEY }}
+      run: >
+        python .github/scripts/package_core.py
+        "target/${{ matrix.target }}/release/rise_core.dll"
+        "${{ needs.check.outputs.version }}" "${{ needs.check.outputs.abi }}" "${{ matrix.system }}"
+
+    - name: Keep the package
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ matrix.system }}
+        path: rise-core-*.zip
+        if-no-files-found: error
+
+  publish:
+    name: Publish
+
+    needs: [check, build]
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+    - name: Get the packages
+      uses: actions/download-artifact@v4
+      with:
+        merge-multiple: true
+
+    - name: Publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create "v${{ needs.check.outputs.version }}" rise-core-*.zip \
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          --title "Core ${{ needs.check.outputs.version }}" --generate-notes

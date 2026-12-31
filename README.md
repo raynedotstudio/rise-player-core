@@ -33,9 +33,18 @@ After adding or renaming a setting, run `cargo test -p rise-ffi` with the enviro
 
 ## Changing the core
 
-The Windows app names the exact commit of the core it is built with. Once a change is pushed here, run `Update-Core.ps1` in that repository and commit the file it changes.
+The Windows app names the exact commit of the core it is built with. Once a change is pushed here, build that app and commit `rise-player-core.commit`, which the build changes.
 
-When a change breaks the C interface, raise `RISE_ABI_VERSION` here and `ExpectedAbiVersion` in the Windows app.
+When a change breaks the C interface, raise `RISE_ABI_VERSION` here and `ExpectedAbiVersion` in the Windows app. That includes a call or an answer that an app made for the core before it could not use: installed apps download newer cores by themselves, and go by this number alone.
+
+## Releasing
+
+Installed apps offer the newest release of this repository, under **Settings > Components**. To make one, raise `version` in `Cargo.toml` and push it to `main`. GitHub then builds, signs and publishes it, in `.github/workflows/release.yml`.
+
+This needs two things, once:
+
+1. The secret `RISE_RELEASE_KEY` in the settings of this repository: the private key that extensions are signed with, as base64 of PKCS #8. Without it nothing is released.
+2. A public repository. Apps have no way to sign in to a private one.
 
 ## Licence
 
