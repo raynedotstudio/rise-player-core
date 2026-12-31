@@ -1,6 +1,6 @@
 # Abstract:
 #   Publishes the core for installed apps to update to, whenever the version in Cargo.toml is one that was not
-#   released yet. See "Releasing" in README.md.
+#   released yet. See "Releasing" in docs/BUILD.md.
 
 name: Release
 
