@@ -154,7 +154,7 @@ fn devices_in(cluster: &Value) -> Vec<SpotifyDevice> {
                 kind: kind.to_ascii_lowercase(),
                 is_active: id == active,
                 volume: (device["capabilities"]["disable_volume"] != true)
-                    .then(|| (number(&device["volume"]) * 100 + LOUDEST / 2) / LOUDEST),
+                    .then_some((number(&device["volume"]) * 100 + LOUDEST / 2) / LOUDEST),
                 name,
             }
         })

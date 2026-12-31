@@ -118,7 +118,7 @@ impl<C: Card> Renderer<C> {
         drawn
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(crate) fn pictures(&self) -> u64 {
         self.clock.count
     }
