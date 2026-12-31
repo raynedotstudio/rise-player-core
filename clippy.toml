@@ -1,0 +1,2 @@
+# A test that unwraps fails, which is what it is for.
+allow-unwrap-in-tests = true

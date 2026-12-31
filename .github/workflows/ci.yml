@@ -1,0 +1,54 @@
+# Abstract:
+#   Checks the core on every system it is for: the Windows, macOS and Linux apps all use it.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '*.md'
+  pull_request:
+    paths-ignore:
+      - '*.md'
+
+# A newer push to a branch stops the checks of the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  rust-core:
+    name: Rust core (${{ matrix.os }})
+
+    if: github.repository_owner == 'raynedotstudio'
+
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+
+    - name: Checkout the repository
+      uses: actions/checkout@v4
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rustfmt, clippy
+
+    - name: Check formatting
+      run: cargo fmt --all --check
+
+    - name: Lint
+      run: cargo clippy --workspace --all-targets -- -D warnings
+
+    - name: Test
+      run: cargo test --workspace
+
+    # build.rs regenerates the C header from the exports; a stale committed header fails here.
+    - name: Check the generated C header is up to date
+      run: git diff --exit-code -- rise-ffi/include/rise_core.h
