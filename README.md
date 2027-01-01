@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icon_player.png" alt="Rise Player logo" width="128" />
+  <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icons/core/icon/release/windows.png" alt="Rise Player logo" width="128" />
 </p>
 
 <h1 align="center">Rise Player Core</h1>
