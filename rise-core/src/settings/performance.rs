@@ -26,7 +26,8 @@ pub struct Plan {
     /// Whether the system is offered what the app has not used lately when another app comes to the
     /// front. Memory that nothing uses any more is always given back.
     pub offers_pages: bool,
-    /// Whether all of it is given back while the app is in front too, where that can be felt.
+    /// Whether all of that is given back while the app is in front too, where that can be felt. What is
+    /// only offered to the system always waits for another app, as the next page would need it again.
     pub trims_fully_in_front: bool,
     /// Whether album and artist pages show moving pictures rather than still ones.
     pub plays_motion_art: bool,

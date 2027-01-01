@@ -522,6 +522,7 @@ fn is_foreign_file(path: &Path) -> bool {
 mod tests {
     use super::*;
 
+    /// Each test lets go of its index before it deletes this, as Windows keeps an open database.
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("rise_core_index_{name}_{}", std::process::id()));
@@ -579,6 +580,7 @@ mod tests {
         assert_eq!(removed.removed, 1);
         assert_eq!(index.query(0, 0, None).expect("query").total, 1);
 
+        drop(index);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -599,7 +601,7 @@ mod tests {
             .query(1, 2, Some("  "))
             .expect("blank search lists everything");
         assert_eq!((page.total, page.items.len()), (4, 2));
-
+        drop(index);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -634,6 +636,7 @@ mod tests {
         }
         let index = LibraryIndex::open(&db).expect("open");
         assert_eq!(index.query(0, 0, None).expect("query").total, 0);
+        drop(index);
         let _ = fs::remove_dir_all(&root);
     }
 }
