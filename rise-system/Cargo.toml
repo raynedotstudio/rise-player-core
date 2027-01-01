@@ -30,11 +30,14 @@ block2 = "0.6"
 dispatch2 = { version = "0.3", default-features = false, features = ["alloc", "std"] }
 keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
 objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSGraphics", "NSPanel", "NSResponder", "NSView", "NSWindow",
+] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSFileManager", "NSGeometry", "NSJSONSerialization", "NSObject", "NSString", "NSURL", "NSURLRequest", "NSUUID", "NSValue",
 ] }
 objc2-web-kit = { version = "0.3", default-features = false, features = [
-    "std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKFrameInfo", "WKNavigation", "WKNavigationDelegate", "WKScriptMessage",
+    "std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKFrameInfo", "WKNavigation", "WKNavigationDelegate", "WKPreferences", "WKScriptMessage",
     "WKScriptMessageHandler", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration",
 ] }
 

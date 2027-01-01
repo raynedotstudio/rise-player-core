@@ -21,6 +21,9 @@ pub struct Page {
     pub background: Option<u32>,
     pub bio: Option<String>,
     pub album_notes: Option<String>,
+    /// What stands under an album's songs, a line each: when it came out, how many songs of what
+    /// length it has, and whose recording it is.
+    pub album_credits: Option<String>,
     pub similar_artists: Vec<String>,
 }
 
@@ -54,6 +57,7 @@ pub fn parse_page(html: &[u8]) -> Option<Page> {
         background: reader.wide_background.or(reader.backdrop),
         bio: reader.bio,
         album_notes: reader.notes,
+        album_credits: reader.credits,
         similar_artists: reader.similar,
     })
 }
@@ -67,6 +71,7 @@ struct Reader {
     logo: Option<String>,
     bio: Option<String>,
     notes: Option<String>,
+    credits: Option<String>,
     wide_video: Option<String>,
     video: Option<String>,
     wide_background: Option<u32>,
@@ -111,6 +116,10 @@ impl Reader {
             "artistLogo" => keep(&mut self.logo, template),
             "bio" => keep(&mut self.bio, words),
             "paragraphText" => keep(&mut self.notes, words),
+            // Many things have a description, and only this one says whose recording it is.
+            "description" => keep(&mut self.credits, || {
+                words().filter(|text| is_credits(text))
+            }),
             "videoArtwork" => keep(&mut self.video, || playable_url(value)),
             "colorBackdropArtwork" => keep(&mut self.backdrop, || background_colour(value)),
             "wideVideoArtwork" => {
@@ -120,6 +129,11 @@ impl Reader {
             _ => {}
         }
     }
+}
+
+fn is_credits(text: &str) -> bool {
+    // A licence may be named before the mark, on the same line.
+    text.contains('℗') || text.lines().any(|line| line.trim_start().starts_with('©'))
 }
 
 fn text<'a>(node: Node<'a>, name: &str) -> Option<&'a str> {

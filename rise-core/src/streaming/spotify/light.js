@@ -134,8 +134,10 @@
 
     const volumeProperty = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
     let share = 1;
+    // Not to be heard. A song that starts at nothing at all is over at once in WebKit.
+    const Silence = 0.0001;
     const applyVolume = (player) => {
-        if (player.media) volumeProperty.set.call(player.media, isHeard(player) && !player.isSilent ? Math.min(1, Math.max(0, share)) : 0);
+        if (player.media) volumeProperty.set.call(player.media, isHeard(player) && !player.isSilent ? Math.min(1, Math.max(Silence, share)) : Silence);
     };
 
     // Listens to what a frame's player does. The frame's window is that of the empty page it starts with, or a new one,
@@ -421,7 +423,7 @@
     // Silent at once, also when the player takes a moment to do as it is told.
     const hush = (player) => {
         if (!player) return;
-        if (player.media) volumeProperty.set.call(player.media, 0);
+        if (player.media) volumeProperty.set.call(player.media, Silence);
         tell(player, 'pause');
     };
 

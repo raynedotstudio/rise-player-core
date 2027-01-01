@@ -763,6 +763,24 @@ fn an_album_page_has_its_notes_and_motion() {
 }
 
 #[test]
+fn an_album_page_has_its_credits() {
+    let credits = "February 4, 1977\n11 songs, 39 minutes\n℗ 2004 Warner Records Inc.";
+    let found = page(
+        &serde_json::json!({"description": "An album by a band", "sections": [
+            {"items": [{"description": credits}]}, {"items": [{"description": "© another"}]}]})
+        .to_string(),
+    );
+    assert_eq!(found.album_credits.as_deref(), Some(credits));
+    let licensed = "May 3, 2024\n11 songs, 36 minutes\nUnder licence to A Label, ℗ 2024 Another";
+    let found = page(&serde_json::json!({"description": licensed}).to_string());
+    assert_eq!(found.album_credits.as_deref(), Some(licensed));
+    assert_eq!(
+        page(r#"{"description":"Songs of 1977"}"#).album_credits,
+        None
+    );
+}
+
+#[test]
 fn a_page_ignores_what_it_cannot_use() {
     for json in [
         r#"{"videoArtwork":{"video":"http://video.example/a.m3u8"}}"#,

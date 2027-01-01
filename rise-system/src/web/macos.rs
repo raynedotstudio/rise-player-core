@@ -11,14 +11,17 @@ use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{
+    NSBackingStoreType, NSPanel, NSWindowCollectionBehavior, NSWindowLevel, NSWindowStyleMask,
+};
 use objc2_foundation::{
     NSError, NSJSONSerialization, NSJSONWritingOptions, NSPoint, NSRect, NSSize, NSString,
     NSURLRequest, NSURL,
 };
 use objc2_web_kit::{
-    WKAudiovisualMediaTypes, WKNavigation, WKNavigationDelegate, WKScriptMessage,
-    WKScriptMessageHandler, WKUserContentController, WKUserScript, WKUserScriptInjectionTime,
-    WKWebView, WKWebViewConfiguration,
+    WKAudiovisualMediaTypes, WKInactiveSchedulingPolicy, WKNavigation, WKNavigationDelegate,
+    WKScriptMessage, WKScriptMessageHandler, WKUserContentController, WKUserScript,
+    WKUserScriptInjectionTime, WKWebView, WKWebViewConfiguration,
 };
 use rise_core::streaming::client::Order;
 use rise_core::streaming::model::Provider;
@@ -207,6 +210,8 @@ impl Follower {
 
 struct View {
     page: Retained<WKWebView>,
+    /// Where the page is seen, in `WebKit`'s eyes.
+    window: Retained<NSPanel>,
     /// The page does not keep the one it tells.
     _follower: Retained<Follower>,
 }
@@ -222,6 +227,8 @@ impl Drop for View {
             controller.removeScriptMessageHandlerForName(&NSString::from_str(HANDLER));
         }
         let _ = go(&self.page, "about:blank");
+        self.page.removeFromSuperview();
+        self.window.close();
     }
 }
 
@@ -247,6 +254,10 @@ impl View {
             settings.setUserContentController(&controller);
             // Songs start from the app, not from a click in the page.
             settings.setMediaTypesRequiringUserActionForPlayback(WKAudiovisualMediaTypes::empty());
+            // Nor does it rest while the app waits for a song.
+            settings
+                .preferences()
+                .setInactiveSchedulingPolicy(WKInactiveSchedulingPolicy::None);
             settings.setApplicationNameForUserAgent(Some(&NSString::from_str(USER_AGENT_ENDS_IN)));
             let place = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1.0, 1.0));
             let page =
@@ -254,8 +265,10 @@ impl View {
             page.setNavigationDelegate(Some(ProtocolObject::from_ref(&*follower)));
             page
         };
+        let window = window_for(main, &page);
         Self {
             page,
+            window,
             _follower: follower,
         }
     }
@@ -263,6 +276,42 @@ impl View {
     fn go(&self, url: &str) -> Result<(), String> {
         go(&self.page, url)
     }
+}
+
+/// `WebKit` loads no song in a page that nobody can see, and lets its clocks tick once a second. So
+/// the page has a window of a single point, which is clear, takes no clicks and is on every desktop.
+fn window_for(main: MainThreadMarker, page: &WKWebView) -> Retained<NSPanel> {
+    /// Above the menu bar, where no other window covers it.
+    const ON_TOP: NSWindowLevel = 25;
+    let place = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1.0, 1.0));
+    // SAFETY: on the main thread, and it is kept by whoever gets it, so closing must not let it go.
+    let window = unsafe {
+        let window = NSPanel::initWithContentRect_styleMask_backing_defer(
+            NSPanel::alloc(main),
+            place,
+            NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
+            NSBackingStoreType::Buffered,
+            false,
+        );
+        window.setReleasedWhenClosed(false);
+        window
+    };
+    window.setAlphaValue(0.0);
+    window.setHasShadow(false);
+    window.setIgnoresMouseEvents(true);
+    window.setExcludedFromWindowsMenu(true);
+    window.setHidesOnDeactivate(false);
+    window.setCanHide(false);
+    window.setLevel(ON_TOP);
+    window.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::Stationary
+            | NSWindowCollectionBehavior::IgnoresCycle
+            | NSWindowCollectionBehavior::FullScreenAuxiliary,
+    );
+    window.setContentView(Some(page));
+    window.orderFrontRegardless();
+    window
 }
 
 fn go(page: &WKWebView, url: &str) -> Result<(), String> {
@@ -283,8 +332,9 @@ fn run(page: &WKWebView, script: &str, done: Done) {
             Err(error.localizedDescription().to_string())
         }));
     });
+    // `WebKit` calls it an error when a script ends in something it cannot hand over, such as the
+    // promise of a player that starts a song, though the script has run. So it ends in nothing.
+    let script = NSString::from_str(&format!("{script}\n;undefined"));
     // SAFETY: on the main thread.
-    unsafe {
-        page.evaluateJavaScript_completionHandler(&NSString::from_str(script), Some(&finished));
-    }
+    unsafe { page.evaluateJavaScript_completionHandler(&script, Some(&finished)) };
 }

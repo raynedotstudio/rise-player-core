@@ -94,10 +94,13 @@ fn has_hero(page: &Page) -> bool {
 
 /// A page kept on disk, and whether it is recent enough to be used without asking.
 fn load(file: &Path) -> Option<(Page, bool)> {
-    let page = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
+    let data = fs::read(file).ok()?;
+    let page = serde_json::from_slice(&data).ok()?;
     let written = fs::metadata(file).and_then(|data| data.modified()).ok()?;
     let is_fresh = written.elapsed().map_or(true, |age| age < KEPT_FOR);
-    Some((page, is_fresh))
+    // One that was kept before credits were read is asked for again.
+    let is_whole = String::from_utf8_lossy(&data).contains("\"albumCredits\"");
+    Some((page, is_fresh && is_whole))
 }
 
 impl Client {

@@ -167,19 +167,20 @@
         return originalSend.apply(this, arguments);
     };
 
-    // Full tracks need the browser's Widevine module, which Spotify's protected audio requires.
+    // Full tracks need the browser's DRM module: Widevine, or FairPlay in WebKit.
     const checkProtectedPlayback = async () => {
+        const isWebKit = !(window.chrome && window.chrome.webview);
         const configurations = [{
-            initDataTypes: ['cenc'],
+            initDataTypes: [isWebKit ? 'sinf' : 'cenc'],
             audioCapabilities: [
                 { contentType: 'audio/mp4; codecs="mp4a.40.2"' },
-                { contentType: 'audio/webm; codecs="opus"' },
+                ...(isWebKit ? [] : [{ contentType: 'audio/webm; codecs="opus"' }]),
             ],
         }];
         try {
-            await navigator.requestMediaKeySystemAccess('com.widevine.alpha', configurations);
+            await navigator.requestMediaKeySystemAccess(isWebKit ? 'com.apple.fps' : 'com.widevine.alpha', configurations);
         } catch {
-            markUnavailable("This PC's web runtime can't play Spotify's protected audio.");
+            markUnavailable("This computer's web runtime can't play Spotify's protected audio.");
         }
     };
     checkProtectedPlayback();
@@ -337,7 +338,9 @@
     let isComingHere = false;
     const volumeProperty = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
     const applyVolume = () => {
-        if (media) volumeProperty.set.call(media, isComingHere || isOldTrack() ? 0 : Math.min(1, Math.max(0, volume)));
+        // Not to be heard, but not nothing: a song that starts at nothing at all is over at once in WebKit.
+        const silence = 0.0001;
+        if (media) volumeProperty.set.call(media, isComingHere || isOldTrack() ? silence : Math.min(1, Math.max(silence, volume)));
     };
     const adopt = (element) => {
         // The short clip that repeats behind a song, not the song.
