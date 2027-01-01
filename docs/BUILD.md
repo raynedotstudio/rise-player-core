@@ -44,6 +44,6 @@ Please don't forget the last one! The app uses this number to decide which core 
 * Increase `version` in `Cargo.toml`
 * Push it to `main`
 
-GitHub then builds, signs and releases it, and everyone can update from **Settings > Components**.
+GitHub then builds it for Windows (x64, ARM64 and x86) and macOS (Apple silicon and Intel), signs it and releases it. Everyone on Windows can update from **Settings > Components**.
 
 **Note**: The repo has to be public for this to work. It also needs a secret called `RISE_RELEASE_KEY`, which is the key we sign extensions with (PKCS #8, in base64).

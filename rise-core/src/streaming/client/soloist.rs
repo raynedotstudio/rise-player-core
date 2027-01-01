@@ -26,7 +26,7 @@ use crate::streaming::spotify::{playable_id, playable_uri, TRACK_PREFIX};
 use crate::tasks::{lock, Shared};
 
 /// What this computer is called in Spotify's apps.
-pub(super) const DEVICE_NAME: &str = "Rise Media Player";
+pub(super) const DEVICE_NAME: &str = "Rise Player";
 /// Spotify wants every listener to get the program from here, so it does not come with the app.
 const DOWNLOADS: &str = "https://soloist-builds.spotifycdn.com/";
 const MOST_BYTES: usize = 80 * 1024 * 1024;

@@ -2222,14 +2222,14 @@ dependencies = [
 
 [[package]]
 name = "rise-avs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rise-eel",
 ]
 
 [[package]]
 name = "rise-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "claxon",
  "flate2",
@@ -2259,7 +2259,7 @@ dependencies = [
 
 [[package]]
 name = "rise-desktop"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "block2",
  "iana-time-zone",
@@ -2279,18 +2279,18 @@ dependencies = [
 
 [[package]]
 name = "rise-eel"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "rise-extension"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cbindgen",
 ]
 
 [[package]]
 name = "rise-extension-sample"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rise-extension",
  "serde_json",
@@ -2298,7 +2298,7 @@ dependencies = [
 
 [[package]]
 name = "rise-ffi"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cbindgen",
  "rise-core",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "rise-gl"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "libloading",
  "windows",
@@ -2323,7 +2323,7 @@ dependencies = [
 
 [[package]]
 name = "rise-http"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flate2",
  "futures-util",
@@ -2337,7 +2337,7 @@ dependencies = [
 
 [[package]]
 name = "rise-magnetosphere"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "libc",
  "rise-gl",
@@ -2347,7 +2347,7 @@ dependencies = [
 
 [[package]]
 name = "rise-milk"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "glow",
  "rise-eel",
@@ -2357,7 +2357,7 @@ dependencies = [
 
 [[package]]
 name = "rise-mpv"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "libloading",
  "rise-core",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "rise-system"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "block2",
  "chacha20poly1305",
@@ -2394,7 +2394,7 @@ dependencies = [
 
 [[package]]
 name = "rise-visual"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "libc",
  "rise-avs",

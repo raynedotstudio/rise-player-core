@@ -62,16 +62,33 @@ jobs:
     needs: check
     if: needs.check.outputs.version != ''
 
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        # Tested on the one that the computer can run itself.
         include:
           - system: win-x64
             target: x86_64-pc-windows-msvc
+            os: windows-latest
+            library: rise_core.dll
+            test: true
           - system: win-arm64
             target: aarch64-pc-windows-msvc
+            os: windows-latest
+            library: rise_core.dll
           - system: win-x86
             target: i686-pc-windows-msvc
+            os: windows-latest
+            library: rise_core.dll
+          - system: osx-arm64
+            target: aarch64-apple-darwin
+            os: macos-latest
+            library: librise_core.dylib
+            test: true
+          - system: osx-x64
+            target: x86_64-apple-darwin
+            os: macos-latest
+            library: librise_core.dylib
 
     steps:
 
@@ -83,7 +100,7 @@ jobs:
         targets: ${{ matrix.target }}
 
     - name: Test
-      if: matrix.system == 'win-x64'
+      if: matrix.test
       shell: bash
       run: bash .github/scripts/run.sh cargo test --workspace --no-fail-fast
 
@@ -91,20 +108,11 @@ jobs:
     - name: Build
       run: cargo rustc --lib --crate-type cdylib --release -p rise-ffi --target ${{ matrix.target }}
 
-    - name: Package
-      shell: bash
-      env:
-        KEY: ${{ secrets.RISE_RELEASE_KEY }}
-      run: >
-        python .github/scripts/package_core.py
-        "target/${{ matrix.target }}/release/rise_core.dll"
-        "${{ needs.check.outputs.version }}" "${{ needs.check.outputs.abi }}" "${{ matrix.system }}"
-
-    - name: Keep the package
+    - name: Keep the library
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.system }}
-        path: rise-core-*.zip
+        path: target/${{ matrix.target }}/release/${{ matrix.library }}
         if-no-files-found: error
 
   publish:
@@ -116,10 +124,25 @@ jobs:
 
     steps:
 
-    - name: Get the packages
+    - name: Checkout the repository
+      uses: actions/checkout@v4
+
+    # Each is in a folder named after its system.
+    - name: Get the libraries
       uses: actions/download-artifact@v4
       with:
-        merge-multiple: true
+        path: libraries
+
+    # Only here is the key used, where nothing is built.
+    - name: Package
+      env:
+        KEY: ${{ secrets.RISE_RELEASE_KEY }}
+        VERSION: ${{ needs.check.outputs.version }}
+        ABI: ${{ needs.check.outputs.abi }}
+      run: |
+        for library in libraries/*/*; do
+          python3 .github/scripts/package_core.py "$library" "$VERSION" "$ABI" "$(basename "$(dirname "$library")")"
+        done
 
     - name: Publish
       env:
