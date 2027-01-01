@@ -91,6 +91,8 @@ fn the_sample_speaks_the_abi() {
         request: Some(request),
         add_menu_item: Some(add_menu_item),
         complete: Some(complete),
+        attach_view: None,
+        take: None,
     };
 
     // SAFETY: the entry returns a table that lives as long as the library.

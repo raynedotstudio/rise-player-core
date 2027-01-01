@@ -1,5 +1,7 @@
 //! `manifest.json` at the root of a `.rmpx` package.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::error::{CoreError, CoreResult};
@@ -12,8 +14,34 @@ pub enum Runtime {
     #[default]
     Dotnet,
     /// A native library exporting `rise_extension_entry` (see the `rise-extension` crate). Loads
-    /// on every platform; has no views of its own.
+    /// on every platform. What views it may add is up to each player.
     Native,
+}
+
+impl Runtime {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Dotnet => "dotnet",
+            Self::Native => "native",
+        }
+    }
+}
+
+/// What to load on one system, where that is not what the manifest names for all of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Platform {
+    pub entry: String,
+    #[serde(default)]
+    pub runtime: Runtime,
+}
+
+/// By the system (`osx`) or by the build (`osx-arm64`), as [`Manifest::platforms`] has them.
+pub(super) type Platforms = BTreeMap<String, Platform>;
+
+/// The one for the build `rid`. A build's own comes before that of its system.
+pub(super) fn platform<'a>(platforms: &'a Platforms, rid: &str) -> Option<&'a Platform> {
+    let system = rid.split('-').next().unwrap_or_default();
+    platforms.get(rid).or_else(|| platforms.get(system))
 }
 
 /// A validated manifest. Unknown fields (such as the signed `files` list) are ignored here.
@@ -30,6 +58,10 @@ pub struct Manifest {
     pub entry: String,
     #[serde(default)]
     pub runtime: Runtime,
+    /// One package can hold a .NET extension for Windows and native ones for other systems.
+    /// Players from before this read `entry` and `runtime`, so those are the ones for Windows.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub platforms: Platforms,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub provider: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -61,12 +93,15 @@ impl Manifest {
         if !is_id(&self.id) {
             return invalid("The manifest has an invalid id.".into());
         }
-        if !is_safe_entry(&self.entry) {
-            return invalid("The manifest has an invalid entry.".into());
-        }
-        if self.runtime == Runtime::Native {
-            let lower = self.entry.to_ascii_lowercase();
-            if !NATIVE_SUFFIXES.iter().any(|suffix| lower.ends_with(suffix)) {
+        let others = self.platforms.values().map(|p| (&p.entry, p.runtime));
+        for (entry, runtime) in std::iter::once((&self.entry, self.runtime)).chain(others) {
+            if !is_safe_entry(entry) {
+                return invalid("The manifest has an invalid entry.".into());
+            }
+            let lower = entry.to_ascii_lowercase();
+            if runtime == Runtime::Native
+                && !NATIVE_SUFFIXES.iter().any(|suffix| lower.ends_with(suffix))
+            {
                 return invalid("A native extension's entry must be a .dll, .so or .dylib.".into());
             }
         }
@@ -77,6 +112,15 @@ impl Manifest {
             ));
         }
         Ok(())
+    }
+
+    /// The manifest as the build `rid` has it, with what it loads there.
+    pub fn on(mut self, rid: &str) -> Self {
+        if let Some(own) = platform(&self.platforms, rid).cloned() {
+            self.entry = own.entry;
+            self.runtime = own.runtime;
+        }
+        self
     }
 
     /// Where the entry may be inside the package for runtime identifier `rid` (such as
@@ -167,6 +211,21 @@ mod tests {
     }
 
     #[test]
+    fn a_system_can_have_an_entry_of_its_own() {
+        let json = r#"{"id":"lyrics","entry":"Lyrics.dll","apiVersion":2,"platforms":{
+            "osx":{"entry":"liblyrics.dylib","runtime":"native"},
+            "osx-x64":{"entry":"libold.dylib","runtime":"native"}}}"#;
+        let on = |rid: &str| {
+            let manifest = parse(json).expect("valid").on(rid);
+            (manifest.entry, manifest.runtime)
+        };
+        assert_eq!(on("win-arm64"), ("Lyrics.dll".into(), Runtime::Dotnet));
+        assert_eq!(on("osx-arm64"), ("liblyrics.dylib".into(), Runtime::Native));
+        assert_eq!(on("osx-x64"), ("libold.dylib".into(), Runtime::Native));
+        assert_eq!(on("linux-x64"), ("Lyrics.dll".into(), Runtime::Dotnet));
+    }
+
+    #[test]
     fn rejects_bad_manifests() {
         for json in [
             r#"{"id":"a b","entry":"x.dll","apiVersion":2}"#,
@@ -176,6 +235,8 @@ mod tests {
             r#"{"id":"a","entry":"x.dll","apiVersion":1}"#,
             r#"{"id":"a","entry":"x.txt","apiVersion":2,"runtime":"native"}"#,
             r#"{"id":"a","entry":"x.dll","apiVersion":2,"runtime":"python"}"#,
+            r#"{"id":"a","entry":"x.dll","apiVersion":2,"platforms":{"osx":{"entry":"../x.dylib","runtime":"native"}}}"#,
+            r#"{"id":"a","entry":"x.dll","apiVersion":2,"platforms":{"osx":{"entry":"x.txt","runtime":"native"}}}"#,
             r#"[1]"#,
         ] {
             assert!(parse(json).is_err(), "{json}");

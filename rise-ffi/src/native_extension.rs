@@ -31,6 +31,12 @@ pub enum RiseExtensionAsked {
     AddMenuItem = 4,
     /// The answer to `rise_native_extension_invoke` with the same `token`.
     Complete = 5,
+    /// Something of the system's own, such as an `NSView`, for the slot `name`. `token` is its address,
+    /// and it is only sure to be there during the call.
+    AttachView = 6,
+    /// To be given what `name` is, by writing a pointer to the address `token` (a `void **`) before the
+    /// callback returns. Left alone, the extension gets null.
+    Take = 7,
 }
 
 /// `name` and `json` can be null, and are only there during the call.
@@ -69,6 +75,8 @@ impl Listener {
                 (Kind::AddMenuItem, None, item, 0)
             }
             Asked::Complete { token, result } => (Kind::Complete, None, result, token),
+            Asked::AttachView { slot, view } => (Kind::AttachView, Some(slot), None, view as u64),
+            Asked::Take { name, out } => (Kind::Take, Some(name), None, out as u64),
         };
         let text = |text: Option<String>| text.and_then(|text| CString::new(text).ok());
         let (name, json) = (text(name), text(json));

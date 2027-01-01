@@ -40,6 +40,16 @@ pub enum Asked {
         token: u64,
         result: Option<String>,
     },
+    /// Something of the system's own for a slot of the player: its address, only there during the call.
+    AttachView {
+        slot: String,
+        view: usize,
+    },
+    /// To be answered before the listener returns, by writing a pointer to the address `out`.
+    Take {
+        name: String,
+        out: usize,
+    },
 }
 
 type Listener = Box<dyn Fn(Asked) + Send + Sync>;
@@ -94,10 +104,10 @@ impl NativeExtension {
         listener: impl Fn(Asked) + Send + Sync + 'static,
     ) -> Result<Arc<Self>, String> {
         let version = api.map_or(0, |api| api.abi_version);
-        let api = api.filter(|_| version == RISE_EXTENSION_ABI_VERSION);
+        let api = api.filter(|_| (1..=RISE_EXTENSION_ABI_VERSION).contains(&version));
         let api = api.ok_or_else(|| {
             format!(
-                "The extension was built for native extension ABI {version}; this app supports \
+                "The extension was built for native extension ABI {version}; this app supports up to \
                  {RISE_EXTENSION_ABI_VERSION}."
             )
         })?;
@@ -114,7 +124,8 @@ impl NativeExtension {
         // Boxed twice, so that a thin pointer to it can be the context.
         let listener: Box<Listener> = Box::new(Box::new(listener));
         let host = Box::new(RiseExtensionHost {
-            abi_version: RISE_EXTENSION_ABI_VERSION,
+            // An extension only knows its own version, and refuses others. What came later is at the end.
+            abi_version: version,
             context: std::ptr::from_ref::<Listener>(&listener).cast_mut().cast(),
             data_folder: data_folder.as_ptr(),
             raise: Some(on_raise),
@@ -123,6 +134,8 @@ impl NativeExtension {
             request: Some(on_request),
             add_menu_item: Some(on_add_menu_item),
             complete: Some(on_complete),
+            attach_view: Some(on_attach_view),
+            take: Some(on_take),
         });
         Ok(Arc::new(Self {
             api,
@@ -270,6 +283,26 @@ unsafe extern "C" fn on_complete(context: *mut c_void, token: u64, result: *cons
     }
 }
 
+unsafe extern "C" fn on_attach_view(context: *mut c_void, slot: *const c_char, view: *mut c_void) {
+    // SAFETY: The table's contract.
+    unsafe {
+        let slot = read(slot).unwrap_or_default();
+        let view = view as usize;
+        tell(context, Asked::AttachView { slot, view });
+    }
+}
+
+unsafe extern "C" fn on_take(context: *mut c_void, name: *const c_char) -> *mut c_void {
+    let mut taken: *mut c_void = std::ptr::null_mut();
+    // SAFETY: The table's contract. The listener writes to `taken` before this returns, or not at all.
+    unsafe {
+        let name = read(name).unwrap_or_default();
+        let out = std::ptr::from_mut(&mut taken) as usize;
+        tell(context, Asked::Take { name, out });
+        std::ptr::read_volatile(&raw const taken)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::ptr;
@@ -357,6 +390,24 @@ mod tests {
         );
         extension.deliver("player.changed", Some("{}"));
         extension.reply(token, Some("\"Rise\""));
+        // SAFETY: The listener only keeps the number.
+        unsafe {
+            extension.host.attach_view.expect("v2")(
+                extension.host.context,
+                c"side".as_ptr(),
+                4 as *mut c_void,
+            )
+        };
+        // SAFETY: As above.
+        let taken =
+            unsafe { extension.host.take.expect("v2")(extension.host.context, c"clock".as_ptr()) };
+        assert!(taken.is_null(), "this listener gives nothing");
+        {
+            let mut heard = heard.lock().expect("lock");
+            assert!(matches!(heard.pop(), Some(Asked::Take { name, .. }) if name == "clock"));
+            let slot = text("side");
+            assert_eq!(heard.pop(), Some(Asked::AttachView { slot, view: 4 }));
+        }
         let raised = [("echo.heard", "{}"), ("echo.named", "\"Rise\"")];
         assert_eq!(
             take(),
@@ -383,6 +434,10 @@ mod tests {
         };
         assert!(load(None).contains("ABI 0"));
         assert!(load(Some(empty(9))).contains("ABI 9"));
+        assert!(
+            load(Some(empty(1))).contains("incomplete"),
+            "the first version is still taken"
+        );
         assert!(load(Some(empty(RISE_EXTENSION_ABI_VERSION))).contains("incomplete"));
         assert!(NativeExtension::load(Path::new("no such file"), Path::new(""), |_| ()).is_err());
         // SAFETY: Null is what a listener that is not there looks like.

@@ -1003,8 +1003,8 @@ mod tests {
         assert_eq!(with_dash(long), long);
     }
 
-    /// The libraries the Windows app ships with have every function that is used. Its repository is beside this one, or
-    /// where `RISE_WINDOWS_APP` says, as in that repository's own checks. Without it there is nothing to test.
+    /// The libraries that come with the device extension have every function that is used. Its repository is beside this
+    /// one, or where `RISE_EXTENSIONS` says, as in the checks of the Windows app. Without it there is nothing to test.
     #[cfg(windows)]
     #[test]
     fn the_libraries_load() {
@@ -1013,16 +1013,18 @@ mod tests {
         } else {
             "win-x64"
         };
-        let given = std::env::var_os("RISE_WINDOWS_APP");
-        let app = given.as_ref().map_or_else(
-            || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rise-player-windows"),
+        let given = std::env::var_os("RISE_EXTENSIONS");
+        let extensions = given.as_ref().map_or_else(
+            || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rise-player-extensions"),
             |given| Path::new(given).to_path_buf(),
         );
-        if given.is_none() && !app.is_dir() {
-            eprintln!("skipped: no Windows app at {}", app.display());
+        if given.is_none() && !extensions.is_dir() {
+            eprintln!("skipped: no extensions at {}", extensions.display());
             return;
         }
-        let folder = app.join("extensions/device-support/Native").join(system);
+        let folder = extensions
+            .join("extensions/device-support/Native")
+            .join(system);
         let api = Api::load(&folder.canonicalize().expect("folder")).expect("libraries");
         let list = api.dictionary(&[(c"Status", c" Complete ")]).expect("list");
         assert_eq!(list.text(Some(c"Status")).as_deref(), Some("Complete"));

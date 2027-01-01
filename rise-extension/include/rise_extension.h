@@ -15,13 +15,14 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-// The ABI version this SDK speaks. The player refuses an extension with any other version.
-#define RISE_EXTENSION_ABI_VERSION 1
+// The ABI version this SDK speaks. The player also loads extensions of older versions, and refuses
+// those of newer ones. Version 2 added `attach_view` and `take`.
+#define RISE_EXTENSION_ABI_VERSION 2
 
 // The player's side of the ABI, given to `create`. Valid until `destroy` returns. Every function
 // may be called from any thread; string arguments are borrowed for the duration of the call.
 typedef struct {
-  // `RISE_EXTENSION_ABI_VERSION` of the player.
+  // The version of this table: the one the extension was built against.
   uint32_t abi_version;
   // Passed back as the first argument of every function below.
   void *context;
@@ -42,6 +43,12 @@ typedef struct {
   void (*add_menu_item)(void *context, const char *item_json);
   // Answers an `invoke`. Call exactly once per token; `result_json` may be null.
   void (*complete)(void *context, uint64_t token, const char *result_json);
+  // Since version 2. Puts something of the system's own, such as a view, into a slot of the player.
+  // On macOS `view` is an Objective-C object, which the player retains. Only on the main thread.
+  void (*attach_view)(void *context, const char *slot, void *view);
+  // Since version 2. Takes something of the player's that cannot be sent as JSON. Null when it has
+  // no such thing. It stays the player's, and lives as long as it. Only on the main thread.
+  void *(*take)(void *context, const char *name);
 } RiseExtensionHost;
 
 // The extension's side of the ABI, returned by `rise_extension_entry`.

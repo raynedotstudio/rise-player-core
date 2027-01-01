@@ -104,6 +104,12 @@ enum RiseExtensionAsked
   RISE_EXTENSION_ASKED_ADD_MENU_ITEM = 4,
   // The answer to `rise_native_extension_invoke` with the same `token`.
   RISE_EXTENSION_ASKED_COMPLETE = 5,
+  // Something of the system's own, such as an `NSView`, for the slot `name`. `token` is its address,
+  // and it is only sure to be there during the call.
+  RISE_EXTENSION_ASKED_ATTACH_VIEW = 6,
+  // To be given what `name` is, by writing a pointer to the address `token` (a `void **`) before the
+  // callback returns. Left alone, the extension gets null.
+  RISE_EXTENSION_ASKED_TAKE = 7,
 };
 #ifndef __cplusplus
 typedef int32_t RiseExtensionAsked;

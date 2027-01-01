@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/raynedotstudio/github-resources/blob/main/branding/rise/icons/core/icon/release/windows.png" alt="Rise Player logo" width="128" />
+  <img src="https://github.com/raynedotstudio/github-resources/raw/main/branding/rise/icons/core/icon/release/windows.png" alt="Rise Player logo" width="128" />
 </p>
 
 <h1 align="center">Rise Player Core</h1>
@@ -53,7 +53,7 @@ We use the GPL License V3 - [View our License](/LICENSE). Some of our visualiser
 
 The core is already included when you install Rise Player. When there's a newer one, you can update it from **Settings > Components** without having to install the whole app again.
 
-If you'd like to contribute, feel free to submit a pull request. Our [contributing document](https://github.com/raynedotstudio/rise-player-windows/blob/main/docs/CONTRIBUTING.md) is in the Windows repo. If you want to change how something looks, that's in the Windows repo too :)
+If you'd like to contribute, feel free to submit a pull request. Our [contributing document](https://github.com/raynedotstudio/rise-player-windows/raw/main/docs/CONTRIBUTING.md) is in the Windows repo. If you want to change how something looks, that's in the Windows repo too :)
 
 **Found a bug? [Submit an issue](https://github.com/raynedotstudio/rise-player-windows/issues/new/choose) on the Windows repo, even if you think it's from the core.**
 

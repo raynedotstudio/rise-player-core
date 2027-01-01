@@ -2,9 +2,10 @@
 //!
 //! The SDK for native Rise Player extensions. A native extension is a shared library
 //! (`.dll`, `.so`, `.dylib`) that every platform's player can load, unlike .NET extensions,
-//! which only the Windows player runs. It has no views of its own: it handles named requests,
-//! raises events, subscribes to player events, asks the player for services and adds menu items,
-//! all with JSON payloads, the same message model as the .NET contract (`IExtensionHost`).
+//! which only the Windows player runs. It handles named requests, raises events, subscribes to
+//! player events, asks the player for services and adds menu items, all with JSON payloads, the same
+//! message model as the .NET contract (`IExtensionHost`). On macOS it can also have views, which are
+//! passed as they are ([`Host::attach_view`]); `include/rise_extension_mac.h` says what they can be.
 //!
 //! The ABI is two C tables ([`RiseExtensionHost`] from the player, [`RiseExtensionApi`] from
 //! the extension), described for C and C++ authors in `include/rise_extension.h`. Rust authors
@@ -33,15 +34,16 @@ use std::path::PathBuf;
 use std::ptr;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// The ABI version this SDK speaks. The player refuses an extension with any other version.
-pub const RISE_EXTENSION_ABI_VERSION: u32 = 1;
+/// The ABI version this SDK speaks. The player also loads extensions of older versions, and refuses
+/// those of newer ones. Version 2 added `attach_view` and `take`.
+pub const RISE_EXTENSION_ABI_VERSION: u32 = 2;
 
 /// The player's side of the ABI, given to `create`. Valid until `destroy` returns. Every function
 /// may be called from any thread; string arguments are borrowed for the duration of the call.
 #[repr(C)]
 #[derive(Debug)]
 pub struct RiseExtensionHost {
-    /// `RISE_EXTENSION_ABI_VERSION` of the player.
+    /// The version of this table: the one the extension was built against.
     pub abi_version: u32,
     /// Passed back as the first argument of every function below.
     pub context: *mut c_void,
@@ -76,6 +78,14 @@ pub struct RiseExtensionHost {
     /// Answers an `invoke`. Call exactly once per token; `result_json` may be null.
     pub complete:
         Option<unsafe extern "C" fn(context: *mut c_void, token: u64, result_json: *const c_char)>,
+    /// Since version 2. Puts something of the system's own, such as a view, into a slot of the player.
+    /// On macOS `view` is an Objective-C object, which the player retains. Only on the main thread.
+    pub attach_view:
+        Option<unsafe extern "C" fn(context: *mut c_void, slot: *const c_char, view: *mut c_void)>,
+    /// Since version 2. Takes something of the player's that cannot be sent as JSON. Null when it has
+    /// no such thing. It stays the player's, and lives as long as it. Only on the main thread.
+    pub take:
+        Option<unsafe extern "C" fn(context: *mut c_void, name: *const c_char) -> *mut c_void>,
 }
 
 /// The extension's side of the ABI, returned by `rise_extension_entry`.
@@ -200,6 +210,27 @@ impl Host {
         };
         // SAFETY: a valid NUL-terminated string, borrowed for the call, and the host's context.
         unsafe { f(self.table().context, json.as_ptr()) };
+    }
+
+    /// Puts something of the system's own, such as a view, into a slot of the player.
+    ///
+    /// # Safety
+    /// On macOS `view` must be an Objective-C object, and this the main thread.
+    pub unsafe fn attach_view(&self, slot: &str, view: *mut c_void) {
+        if let (Some(f), Some(slot)) = (self.table().attach_view, c_string(slot)) {
+            // SAFETY: a valid NUL-terminated string, borrowed for the call, and the caller's promise.
+            unsafe { f(self.table().context, slot.as_ptr(), view) };
+        }
+    }
+
+    /// Takes something of the player's that cannot be sent as JSON; null when it has no such thing.
+    /// Only on the main thread.
+    pub fn take(&self, name: &str) -> *mut c_void {
+        match (self.table().take, c_string(name)) {
+            // SAFETY: a valid NUL-terminated string, borrowed for the call, and the host's context.
+            (Some(f), Some(name)) => unsafe { f(self.table().context, name.as_ptr()) },
+            _ => ptr::null_mut(),
+        }
     }
 
     /// A folder private to this extension.

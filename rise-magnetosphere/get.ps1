@@ -1,7 +1,7 @@
 # Makes the visualiser extension with the original Magnetosphere in it, for use on this computer only.
 # It builds rise-magnetosphere, and takes Apple's VisualizerService out of the iTunes 12.6.5
 # installer, which it downloads from Apple (some 300 MB) unless it is given with -Installer.
-# Needs Rust with its x64 target, 7-Zip, and rise-player-windows beside this repository, with what
+# Needs Rust with its x64 target, 7-Zip, and rise-player-extensions beside this repository, with what
 # its docs/EXTENSIONS.md asks for to sign an extension.
 # Do not pass the package on, nor put it in dist or BundledExtensions: Apple's file is in it.
 param([string]$Installer)
@@ -13,7 +13,7 @@ $componentDigest = 'e720694615a4d684c19bb424e7f8ad8ce07254333e72b8dc37104dc6deb9
 $component = './Applications/iTunes.app/Contents/XPCServices/VisualizerService.xpc/Contents/MacOS/VisualizerService'
 $native = Split-Path $PSScriptRoot
 $folder = Join-Path $native 'target\magnetosphere'
-$extension = Join-Path (Split-Path $native) 'rise-player-windows\extensions\visualiser'
+$extension = Join-Path (Split-Path $native) 'rise-player-extensions\extensions\visualiser'
 $target = Join-Path $folder 'VisualizerService'
 
 function Test-Digest([string]$file, [string]$digest) {

@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
 
-use super::manifest::{Manifest, Runtime};
+use super::manifest::{platform, Manifest, Platforms, Runtime};
 use super::package::{verify_folder, Package, Signer, MANIFEST};
 use crate::error::{CoreError, CoreResult};
 use crate::files::{is_newer, write_whole};
@@ -34,6 +34,7 @@ pub struct Listing {
     pub name: String,
     pub version: String,
     pub glyph: String,
+    /// What it is on this system.
     pub runtime: String,
     /// The icon's file, when it has one.
     #[serde(skip_deserializing)]
@@ -41,8 +42,17 @@ pub struct Listing {
 }
 
 impl Listing {
-    fn read(json: &[u8]) -> Option<Self> {
+    fn read(json: &[u8], rid: &str) -> Option<Self> {
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
+        struct Others {
+            platforms: Platforms,
+        }
         let mut listing: Self = serde_json::from_slice(json).ok()?;
+        let others: Others = serde_json::from_slice(json).unwrap_or_default();
+        if let Some(own) = platform(&others.platforms, rid) {
+            own.runtime.name().clone_into(&mut listing.runtime);
+        }
         if listing.name.trim().is_empty() {
             listing.name.clone_from(&listing.id);
         }
@@ -235,19 +245,20 @@ impl Store {
         folders.sort_by_key(|folder| file_name(folder).to_lowercase());
         folders
             .iter()
-            .filter_map(|folder| Self::listing(folder))
+            .filter_map(|folder| self.listing(folder))
             .collect()
     }
 
-    fn listing(folder: &Path) -> Option<Listing> {
-        let mut listing = Listing::read(&fs::read(folder.join(MANIFEST)).ok()?)?;
+    fn listing(&self, folder: &Path) -> Option<Listing> {
+        let manifest = fs::read(folder.join(MANIFEST)).ok()?;
+        let mut listing = Listing::read(&manifest, &self.host.rid)?;
         let icon = folder.join(ICON);
         listing.icon = icon.is_file().then_some(icon);
         Some(listing)
     }
 
     fn installed_as(&self, id: &str) -> Option<Listing> {
-        Self::listing(&self.folder(id).ok()?)
+        self.listing(&self.folder(id).ok()?)
     }
 
     /// Keeps an installed extension's icon where it can still be shown once the extension is gone.
@@ -270,7 +281,7 @@ impl Store {
     /// What a package says it is, to ask the listener about it; `None` for no package at all. Its
     /// signature is checked when it is installed.
     pub fn read_package<R: Read + Seek>(&self, package: &mut Package<R>) -> Option<Listing> {
-        Listing::read(&package.file(MANIFEST).ok()??)
+        Listing::read(&package.file(MANIFEST).ok()??, &self.host.rid)
     }
 
     /// As [`Store::read_package`], with the icon to show for it.
@@ -318,7 +329,7 @@ impl Store {
             let _ = fs::remove_dir_all(&staging);
             return Err(error);
         }
-        Self::listing(&target).ok_or(CoreError::NotFound(target))
+        self.listing(&target).ok_or(CoreError::NotFound(target))
     }
 
     /// Installs the packages the player came with that are missing or older. An extension that was
@@ -469,7 +480,7 @@ impl Store {
                     manifest.id
                 )));
             }
-            Ok(manifest)
+            Ok(manifest.on(&self.host.rid))
         });
         let manifest = match checked {
             Ok(manifest) => manifest,

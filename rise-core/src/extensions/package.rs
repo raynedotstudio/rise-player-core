@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
 use super::archive::Archive;
+use super::manifest::Platform;
 use crate::error::{CoreError, CoreResult};
 use crate::text::{case_key, same_ignoring_case};
 
@@ -106,6 +107,8 @@ impl Verified {
             #[serde(default)]
             entry: String,
             #[serde(default)]
+            platforms: HashMap<String, Platform>,
+            #[serde(default)]
             files: Listed,
         }
 
@@ -132,15 +135,17 @@ impl Verified {
         }
         // What the player loads must be one of the signed files: at the root, or under
         // `arch/<system>/`.
-        let entry = case_key(&contents.entry);
-        let under = format!("/{entry}");
-        let is_entry =
-            |name: &String| *name == entry || (is_arch_path(name) && name.ends_with(&under));
-        if entry.is_empty() || !files.keys().any(is_entry) {
-            return refused(format!(
-                "The package's entry '{}' is not listed in the signed manifest.",
-                contents.entry
-            ));
+        let others = contents.platforms.values().map(|own| &own.entry);
+        for named in std::iter::once(&contents.entry).chain(others) {
+            let entry = case_key(named);
+            let under = format!("/{entry}");
+            let is_entry =
+                |name: &String| *name == entry || (is_arch_path(name) && name.ends_with(&under));
+            if entry.is_empty() || !files.keys().any(is_entry) {
+                return refused(format!(
+                    "The package's entry '{named}' is not listed in the signed manifest."
+                ));
+            }
         }
         Ok(Self {
             manifest,

@@ -15,7 +15,7 @@ use crate::tasks::lock;
 use crate::text::case_key;
 
 const RELEASES: &str =
-    "https://api.github.com/repos/raynedotstudio/risems-core-extensions/releases";
+    "https://api.github.com/repos/raynedotstudio/rise-player-extensions/releases";
 /// Many times the largest package there is.
 const MOST_BYTES: usize = 512 * 1024 * 1024;
 
