@@ -166,7 +166,35 @@ fn run(program: &Path, args: &[String], input: &str) -> Result<(), String> {
     Err(last.unwrap_or("no reason given").to_owned())
 }
 
+/// Ends what an app that crashed has left running. It keeps the folder of the data to itself, so
+/// that a new one would end at once. On Windows it ends with the app.
+#[cfg(unix)]
+fn end_leftovers(program: &Path) {
+    let look = || {
+        let list = crate::unix::run("/bin/ps", &["-axwwo", "pid=,ppid=,args="]).unwrap_or_default();
+        leftovers_in(&String::from_utf8_lossy(&list), &program.to_string_lossy())
+    };
+    for pid in look() {
+        // SAFETY: a signal to a process that was just seen to be the listener's own.
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+    }
+}
+
+/// Those whose parent is gone, and not one that another copy of the app is using.
+#[cfg(unix)]
+fn leftovers_in(list: &str, program: &str) -> Vec<i32> {
+    let lines = list.lines().filter_map(|line| {
+        let (pid, rest) = line.trim_start().split_once(' ')?;
+        let (parent, args) = rest.trim_start().split_once(' ')?;
+        let args = args.trim_start().strip_prefix(program)?;
+        (parent == "1" && args.starts_with(" --device-name ")).then(|| pid.parse().ok())?
+    });
+    lines.collect()
+}
+
 fn start(program: &Path, args: &[String]) -> io::Result<Arc<Run>> {
+    #[cfg(unix)]
+    end_leftovers(program);
     let mut command = Command::new(program);
     command
         .args(args)
@@ -423,6 +451,20 @@ mod tests {
         assert_eq!(next(), Some(b"abc".to_vec()));
         assert_eq!(next(), None);
         assert_eq!(pongs, [b"!".to_vec()]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_what_nobody_uses_is_a_leftover() {
+        let program = "/Users/a b/Soloist/soloist";
+        let list = format!(
+            "  12     1 {program} --device-name Rise Player --ws 127.0.0.1:0\n\
+             \x20 13     1 {program} --type=crashpad-handler\n\
+             \x20 14   900 {program} --device-name Rise Player\n\
+             15 1 /elsewhere/soloist --device-name Rise Player\n\
+             16 1 tail -f {program} --device-name x\n"
+        );
+        assert_eq!(leftovers_in(&list, program), [12]);
     }
 
     #[test]

@@ -643,7 +643,9 @@ impl Client {
         {
             let mut state = lock(&self.soloist.0);
             state.is_running = true;
-            state.ready = Some(Shared::empty());
+            // A song may still wait for the one before, which has ended, to be ready.
+            let waited_for = state.ready.take().filter(|ready| ready.known().is_none());
+            state.ready = Some(waited_for.unwrap_or_else(Shared::empty));
             state.volume = Some(volume);
         }
         let order = SoloistOrder::Start {
@@ -1483,6 +1485,8 @@ impl Client {
 
     /// The program ended by itself, with this exit code if there is one.
     pub fn soloist_lost(self: &Arc<Self>, code: Option<i32>) {
+        let is_expired = code == Some(EXPIRED);
+        let mut given_up = None;
         let (load, was_playing, at, is_worth_it) = {
             let mut state = lock(&self.soloist.0);
             if !state.is_running {
@@ -1496,19 +1500,30 @@ impl Client {
             state.lost_at = Some(Instant::now());
             state.restarts += 1;
             let is_worth_it = state.restarts <= MOST_RESTARTS;
-            (state.forget(), was_playing, at, is_worth_it)
+            let mut load = state.forget();
+            if is_worth_it || is_expired {
+                // A song that it has yet to be asked for is played by the one that comes next.
+                state.load = load.take_if(|load| !load.is_taken && !load.is_elsewhere);
+            } else {
+                given_up = state.ready.clone();
+            }
+            (load, was_playing, at, is_worth_it)
         };
         self.net.log(format!(
             "Soloist ended by itself, with {}.",
             code.map_or("no exit code".into(), |code| format!("exit code {code}"))
         ));
-        if code == Some(EXPIRED) {
+        if is_expired {
             self.renew_soloist(true);
         } else if is_worth_it {
             self.start_soloist();
         }
         if let Some(load) = load {
             load.answer.finish(Some(Err("It ended by itself.".into())));
+        }
+        if let Some(ready) = given_up {
+            // Nothing is to wait for one that does not come.
+            ready.finish(Some(false));
         }
         if was_playing {
             // The web player goes on with it when Soloist does not come back.

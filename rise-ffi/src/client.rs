@@ -701,6 +701,7 @@ fn call(client: &Arc<Client>, method: &str, a: &Args) -> FfiResult<RiseBuffer> {
         "player.toggle" => client.toggle_player(a.get("provider")?),
         "player.skip" => client.skip_in_player(a.get("provider")?),
         "player.stop" => client.stop_player(a.get("provider")?),
+        "player.closeAll" => client.close(),
         "player.seek" => client.seek_player(a.get("provider")?, a.get("position")?),
         "player.stationSong" => {
             return json_buffer(&client.player_station_song(a.get("provider")?))

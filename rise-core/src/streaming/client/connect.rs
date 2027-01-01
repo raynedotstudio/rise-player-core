@@ -359,8 +359,7 @@ impl Client {
 
     fn open_channel(self: &Arc<Self>) {
         let Some(session) = self.usable(Provider::Spotify) else {
-            // The sign-in is about to be renewed.
-            self.retry_channel();
+            self.renew_for_channel();
             return;
         };
         {
@@ -373,6 +372,29 @@ impl Client {
             url: format!("{DEALER}?access_token={token}"),
             ping: PING,
             ping_every_ms: PING_EVERY_MS,
+        });
+    }
+
+    /// The sign-in has run out. Nobody else may renew it, as the songs that Soloist plays need none.
+    fn renew_for_channel(self: &Arc<Self>) {
+        let channel = lock(&self.soloist.0).connect.channel;
+        self.in_background(Provider::Spotify, move |client| async move {
+            let is_renewed = client.renewed_session(Provider::Spotify).await.is_some();
+            let is_wanted = {
+                let state = lock(&client.soloist.0);
+                state.connect.is_wanted && state.connect.channel == channel
+            };
+            if !is_wanted {
+                return;
+            }
+            if is_renewed {
+                client.open_channel();
+            } else {
+                client.net.log(
+                    "The Spotify sign-in could not be renewed, so the other devices are not known.",
+                );
+                client.retry_channel();
+            }
         });
     }
 
@@ -453,8 +475,13 @@ impl Client {
         }
     }
 
-    async fn ask_connect(&self, is_put: bool, path: &str, body: &Value) -> Option<Vec<u8>> {
-        let session = self.usable(Provider::Spotify)?;
+    async fn ask_connect(
+        self: &Arc<Self>,
+        is_put: bool,
+        path: &str,
+        body: &Value,
+    ) -> Option<Vec<u8>> {
+        let session = self.renewed_session(Provider::Spotify).await?;
         let connection = lock(&self.soloist.0).connect.connection.clone()?;
         let url = format!("{CONNECT}/{path}");
         let mut request = Request::post(url, "application/json", body.to_string().into_bytes())

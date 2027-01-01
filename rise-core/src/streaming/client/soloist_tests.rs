@@ -287,6 +287,29 @@ fn a_breakdown_is_made_good() {
 }
 
 #[test]
+fn a_song_does_not_wait_for_a_soloist_that_gave_up() {
+    // The one that comes next plays what the first had yet to be asked for.
+    let stage = Stage::with_soloist();
+    let opened = stage.pick(ONE);
+    stage.told();
+    stage.client.soloist_lost(Some(1));
+    assert_eq!(stage.told(), ["start"]);
+    stage.hear(&json!({ "type": "auth_state", "logged_in": true }));
+    assert_eq!(stage.told().last().map(String::as_str), Some("play 1"));
+    assert!(lock(&opened).is_none());
+
+    // When none comes, the browser takes over at once.
+    let stage = Stage::with_soloist();
+    stage.pick(ONE);
+    for _ in 0..4 {
+        assert!(lock(&stage.world.orders).is_empty());
+        stage.client.soloist_lost(Some(1));
+    }
+    assert_eq!(stage.client.soloist_status(), SoloistStatus::Failed);
+    assert_eq!(lock(&stage.world.orders).len(), 1);
+}
+
+#[test]
 fn another_app_can_take_the_music_elsewhere() {
     let stage = Stage::in_soloist(70_000);
     stage.hear(&json!({ "type": "device_changed", "is_active": false }));
@@ -490,6 +513,43 @@ fn what_the_phone_plays_is_shown_as_it_goes() {
     stage.hear(&json!({ "type": "playback_changed", "status": "playing" }));
     assert!(!stage.client.player_state(Provider::Spotify).is_playing);
     assert!(stage.told().is_empty());
+}
+
+/// Songs play in Soloist without the sign-in, so nothing else would have it renewed.
+#[test]
+fn the_devices_are_still_told_of_once_the_sign_in_has_run_out() {
+    let stage = Stage::in_soloist(60_000);
+    let mut old = super::tests::spotify_session();
+    old.expires_at = Some(now_ms() - 1_000);
+    stage.client.renew(old);
+    lock(&stage.world.channel).clear();
+    stage.client.channel_lost();
+    assert_eq!(stage.wait_over(1_000..=1_000), 1);
+    assert!(lock(&stage.world.channel).is_empty());
+    // Its page is opened, which has a new one.
+    let orders = std::mem::take(&mut *lock(&stage.world.orders));
+    let [(id, _, Order::Start { .. })] = orders.as_slice() else {
+        panic!("{orders:?}");
+    };
+    let done = Response {
+        status: 200,
+        ..Response::default()
+    };
+    stage.client.answer(*id, done);
+    for message in [
+        json!({ "type": "token", "accessToken": "fresh", "expiresAtMs": now_ms() + 3_000_000 }),
+        json!({ "type": "ready" }),
+    ] {
+        let page = "https://open.spotify.com/";
+        stage
+            .client
+            .player_message(Provider::Spotify, page, &message);
+    }
+    let channel = std::mem::take(&mut *lock(&stage.world.channel));
+    let Some(ChannelOrder::Open { url, .. }) = channel.last() else {
+        panic!("{channel:?}");
+    };
+    assert!(url.ends_with("access_token=fresh"), "{url}");
 }
 
 #[test]
