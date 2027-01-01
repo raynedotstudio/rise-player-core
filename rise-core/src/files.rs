@@ -116,6 +116,58 @@ pub(crate) fn is_newer(version: &str, than: &str) -> bool {
     }
 }
 
+/// The first year whose versions are `<year>.<month>.<build>`.
+const FIRST_YEAR: u32 = 27;
+
+/// How finished a version is. The first digit of its build says so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Stage {
+    /// 101 to 199.
+    Experimental,
+    /// 201 to 299.
+    Preview,
+    /// 300, and its fixes after that.
+    Release,
+}
+
+/// The year, month and stage of a version, and which one it is of that stage. `None` for one that is
+/// numbered in another way.
+fn version_parts(version: &str) -> Option<(u32, u32, Stage, u32)> {
+    let [year, month, build, 0] = version_numbers(version)? else {
+        return None;
+    };
+    if year < FIRST_YEAR || !(1..=12).contains(&month) {
+        return None;
+    }
+    let (stage, which) = match build {
+        101..=199 => (Stage::Experimental, build - 100),
+        201..=299 => (Stage::Preview, build - 200),
+        300.. => (Stage::Release, build - 300),
+        _ => return None,
+    };
+    Some((year, month, stage, which))
+}
+
+/// How finished a version is, or `None` for one that is numbered in another way.
+pub fn version_stage(version: &str) -> Option<Stage> {
+    version_parts(version).map(|(_, _, stage, _)| stage)
+}
+
+/// A version as people see it: `27.1.102` is `27.1 Experimental 2`, `27.1.202` is `27.1 Preview 2`, `27.1.300` is
+/// `27.1`, and `27.1.301` is `27.1.1`. One that is numbered in another way stays as it is.
+pub fn shown_version(version: &str) -> String {
+    match version_parts(version) {
+        Some((year, month, Stage::Experimental, which)) => {
+            format!("{year}.{month} Experimental {which}")
+        }
+        Some((year, month, Stage::Preview, which)) => format!("{year}.{month} Preview {which}"),
+        Some((year, month, Stage::Release, 0)) => format!("{year}.{month}"),
+        Some((year, month, Stage::Release, fix)) => format!("{year}.{month}.{fix}"),
+        None => version.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +215,47 @@ mod tests {
         assert_eq!(version_numbers("3"), None);
         assert_eq!(version_numbers("1.2.3.4.5"), None);
         assert!(is_newer("1.0-b", "1.0-A") && !is_newer("1.0-a", "1.0-A"));
+    }
+
+    #[test]
+    fn a_version_is_shown_by_its_month() {
+        use Stage::{Experimental, Preview, Release};
+        for (version, shown, stage) in [
+            ("27.1.101", "27.1 Experimental 1", Some(Experimental)),
+            ("27.1.199", "27.1 Experimental 99", Some(Experimental)),
+            ("27.1.201", "27.1 Preview 1", Some(Preview)),
+            ("27.1.212.0", "27.1 Preview 12", Some(Preview)),
+            ("27.1.299", "27.1 Preview 99", Some(Preview)),
+            ("27.1.300", "27.1", Some(Release)),
+            ("27.10.300.0", "27.10", Some(Release)),
+            ("27.1.301", "27.1.1", Some(Release)),
+            ("28.12.410", "28.12.110", Some(Release)),
+            // Of before, and of others.
+            ("0.3.1", "0.3.1", None),
+            ("26.1.300", "26.1.300", None),
+            ("27.13.300", "27.13.300", None),
+            ("27.0.300", "27.0.300", None),
+            ("27.1.0", "27.1.0", None),
+            ("27.1.100", "27.1.100", None),
+            ("27.1.200", "27.1.200", None),
+            ("27.1.301.5", "27.1.301.5", None),
+            ("27.1", "27.1", None),
+            ("2.0-beta", "2.0-beta", None),
+        ] {
+            assert_eq!(shown_version(version), shown);
+            assert_eq!(version_stage(version), stage, "{version}");
+        }
+        let in_order = [
+            "0.3.5.3",
+            "27.1.101",
+            "27.1.102",
+            "27.1.201",
+            "27.1.300",
+            "27.1.301",
+            "27.2.101",
+            "27.10.101",
+        ];
+        assert!(in_order.windows(2).all(|pair| is_newer(pair[1], pair[0])));
     }
 
     #[test]

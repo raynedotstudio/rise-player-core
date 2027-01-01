@@ -39,6 +39,17 @@ You'll get `rise_core.dll` on Windows, `librise_core.dylib` on macOS or `librise
 
 Please don't forget the last one! The app uses this number to decide which core updates it can install.
 
+## Versions
+
+Every part of Rise Player has its own version, made of the year, the month and a build number. It only changes when that part does.
+
+* `27.1.101` is **27.1 Experimental 1**, `27.1.102` is **27.1 Experimental 2**, and so on up to 199
+* `27.1.201` is **27.1 Preview 1**, `27.1.202` is **27.1 Preview 2**, and so on up to 299
+* `27.1.300` is **27.1**, the release
+* `27.1.301` is **27.1.1**, the first fix
+
+The month is the one it comes out in, so if 27.1 isn't ready until February, it becomes 27.2. Please don't go back to a lower number, as nobody would get the update.
+
 ## Releasing an update
 
 * Increase `version` in `Cargo.toml`

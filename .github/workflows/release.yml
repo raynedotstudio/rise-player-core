@@ -147,7 +147,16 @@ jobs:
     - name: Publish
       env:
         GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ needs.check.outputs.version }}
+      # Named as `shown_version` in rise-core/src/files.rs does. Apps do not offer an experimental or preview version to update to.
       run: |
-        gh release create "v${{ needs.check.outputs.version }}" rise-core-*.zip \
+        month=${VERSION%.*} build=${VERSION##*.}
+        case $build in
+          1??) shown="$month Experimental $((build - 100))" kind=--prerelease ;;
+          2??) shown="$month Preview $((build - 200))" kind=--prerelease ;;
+          300) shown=$month kind=--latest ;;
+          *) shown="$month.$((build - 300))" kind=--latest ;;
+        esac
+        gh release create "v$VERSION" rise-core-*.zip \
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-          --title "Core ${{ needs.check.outputs.version }}" --generate-notes
+          --title "Core $shown" --generate-notes "$kind"

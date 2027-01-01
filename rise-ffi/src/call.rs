@@ -210,6 +210,9 @@ fn dispatch(method: &str, args: &Args, body: &[u8]) -> FfiResult<RiseBuffer> {
         // hold a film.
         "media.droppedToPlay" => json_buffer(&dropped::to_play(&a.get::<Vec<_>>("paths")?)),
         "media.droppedToQueue" => json_buffer(&dropped::to_queue(&a.get::<Vec<_>>("paths")?)),
+        // As people see it, and how finished it is.
+        "files.shownVersion" => json_buffer(&files::shown_version(a.text("version")?)),
+        "files.versionStage" => json_buffer(&files::version_stage(a.text("version")?)),
         "media.filmsIn" => json_buffer(&dropped::films_in(&a.get::<Vec<_>>("folders")?)),
         "media.displayName" => json_buffer(&source::display_name(a.text("path")?)),
         // In the bits of `source::from`.

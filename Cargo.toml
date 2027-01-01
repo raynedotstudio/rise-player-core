@@ -25,7 +25,8 @@ resolver = "2"
 members = ["rise-avs", "rise-core", "rise-desktop", "rise-eel", "rise-ffi", "rise-gl", "rise-http", "rise-magnetosphere", "rise-milk", "rise-mpv", "rise-system", "rise-visual", "rise-extension", "rise-extension-sample"]
 
 [workspace.package]
-version = "0.3.1"
+# <year>.<month>.<build>: see "Versions" in docs/BUILD.md.
+version = "27.1.300"
 edition = "2021"
 rust-version = "1.80"
 license = "GPL-3.0-only"
