@@ -1,89 +1,91 @@
-<p align="center">
-  <img src="https://github.com/raynedotstudio/github-resources/raw/main/branding/rise/icons/core/icon/release/windows.png" alt="Rise Player logo" width="128" />
-</p>
+<div align="center">
+    <img src="https://github.com/raynedotstudio/github-resources/raw/main/branding/rise/icons/core/icon/release/windows.png"
+        title="Rise Player Core" alt="Rise Player Core logo" width="128" />
+    <h1>Rise Player Core</h1>
+    <p>
+        <b>The part of Rise Player that finds and plays all of your media.</b>
+    </p>
+    <p>Part of the Rise Media suite of applications</p>
+</div>
 
-<h1 align="center">Rise Player Core</h1>
+**Rise Player Core** is the backend for all of your media in Rise Player. Whether it's videos, the music stored on your devices, discs or your favourite streaming services, the core is what finds it and plays it. One core for every version of Rise Player.
 
-**Note: This is only the core, so there's no app to install here. To download Rise Player, [click here](https://github.com/raynedotstudio/rise-player-windows/releases/latest)**
+It's used by [Rise Player for Windows](https://github.com/raynedotstudio/rise-player-windows) and [Rise Player for Mac](https://github.com/raynedotstudio/rise-player-swift), which is still experimental.
 
-### Clone the repository to build or [see building instructions](/docs/BUILD.md)
+> [!NOTE]
+> This is only the core, so there's no app to install here. To get Rise Player, go to [Downloads](#downloads).
 
-**Rise Player Core** is the backend for all of your media in Rise Player. If it's videos, the music stored on your devices, discs or even your favourite streaming services; the core is what finds it and plays it. One core for every version of Rise Player. Only Windows for now, with other platforms coming later.
-
-[Go to Rise Player for Windows](https://github.com/raynedotstudio/rise-player-windows)
 ## Design
 
-Created with **Rust and libmpv**, **Rise Player Core** used to be part of the Windows app and was written in C#. We moved it to Rust to make Rise Player faster and use less RAM, and so we don't have to write everything again for other platforms. There is no user interface here at all, as each app has its own. The Windows app uses **WinUI 3** and talks to the core using a C interface, so any language that can use a C library will work with it too. **(go to bottom for more details)**
+The core is built with Rust and libmpv. It used to be part of the Windows app and was written in C#. We moved it to Rust to make Rise Player faster and use less RAM, and so we don't have to write everything again for other platforms.
 
-## All Features
+There's no user interface here at all, as each app has its own. The Windows app uses WinUI 3 and the Mac app uses AppKit. Both talk to the core using a C interface, so any language that can use a C library will work with it too.
 
-**The basics**
-* Music and video playback with libmpv
-* Library indexing and search
-* Queue, Smart Queue, crossfade and repeat
-* Playlists (.m3u, .m3u8, .pls and .xspf)
-* Reading and editing metadata, and converting files
-* Lyrics from Unison, lrcmux and LRCLIB
-* Audio CD playback and ripping
-* Media keys and casting to devices
-* Extensions, made with .NET, Rust or C
+## Features
 
-**Streaming Services**
-* Apple Music and Spotify accounts
-* Links from Apple Music, Spotify and YouTube (needs yt-dlp)
-* Fused library, with your streaming library and your files in one place
+Some of these depend on the platform, or on what each app has added so far.
 
-**Devices and visualisers**
-* Device Support for iPods, iPhones, iPads, Zunes, phones and cameras
-* Updating and restoring Apple devices (VERY early, back up first!)
-* Milkdrop (.milk) and Winamp Classic (.avs) visualisers
-* Magnetosphere, if you have a copy of iTunes
+### The basics
 
-## Planned features
+- Music and video playback with libmpv
+- Library indexing and search
+- Queue, Smart Queue, crossfade and repeat
+- Playlists (.m3u, .m3u8, .pls and .xspf)
+- Reading and editing metadata, and converting files
+- Lyrics from Unison, lrcmux and LRCLIB
+- Audio CD playback and ripping
+- Media keys and casting to devices
+- Extensions, made with .NET, Rust or C on Windows, and Swift on the Mac
 
-**Most planned features are available on the [GitHub Issues Page](https://github.com/raynedotstudio/rise-player-windows/issues) for the Windows app. Guess you'll have to wait and see for the rest ;)**
+### Streaming services
+
+- Apple Music and Spotify accounts
+- Links from Apple Music, Spotify and YouTube (needs yt-dlp)
+- Fused library, with your streaming library and your files in one place
+
+### Visualisers
+
+- Milkdrop (.milk) and Winamp Classic (.avs) visualisers
+- Magnetosphere, if you have a copy of iTunes
+
+### Coming soon
+
+You can see most of what's planned on the issues pages for [Windows](https://github.com/raynedotstudio/rise-player-windows/issues) and [Mac](https://github.com/raynedotstudio/rise-player-swift/issues). Guess you'll have to wait and see for the rest ;)
+
+## Downloads
+
+The core is already included in Rise Player:
+
+- [Download Rise Player for Windows](https://github.com/raynedotstudio/rise-player-windows/releases/latest)
+- [Build Rise Player for Mac](https://github.com/raynedotstudio/rise-player-swift/blob/main/docs/BUILD.md), as there isn't a download just yet
+
+When there's a newer core, you can update it from **Settings > Components** without having to install the whole app again.
+
+## Contributing
+
+If you'd like to contribute, feel free to submit a pull request. Our [building instructions](/docs/BUILD.md) will help you get started and show you where everything is. The contributing guides are in the app repositories, for [Windows](https://github.com/raynedotstudio/rise-player-windows/blob/main/docs/CONTRIBUTING.md) and [Mac](https://github.com/raynedotstudio/rise-player-swift/blob/main/docs/CONTRIBUTING.md). If you want to change how something looks, that's in those repositories too :)
+
+Found a bug? [Submit an issue](https://github.com/raynedotstudio/rise-player-windows/issues/new/choose) on the Windows repository, even if you think it's from the core. Bugs in the Mac app itself go on the [Mac repository](https://github.com/raynedotstudio/rise-player-swift/issues/new/choose).
+
+## Credits
+
+Rise Player is designed and developed by [Joseph Beattie (@josephbeattie)](https://github.com/josephbeattie).
+
+The core also uses these projects:
+
+- [mpv and libmpv](https://github.com/mpv-player/mpv) are used for playback.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) is used for links and music videos.
+- [Unison](https://github.com/better-lyrics/unison), [lrcmux](https://lrcmux.dev) and [LRCLIB](https://github.com/tranxuanthang/lrclib) provide lyrics.
+- [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) provide CD info, artwork and song credits.
+- [libimobiledevice](https://libimobiledevice.org) is used for Apple devices.
+- MilkDrop 2 and Advanced Visualization Studio by Nullsoft, and [vis_avs](https://github.com/grandchild/vis_avs), are used for visualisers.
+- [Ferrosphere](https://github.com/p4block/ferrosphere) is used for Magnetosphere support. Magnetosphere itself was made by Robert Hodgin and The Barbarian Group.
+- GeneralUser GS provides MIDI sounds.
+
+Without these projects we wouldn't be able to make Rise Player, so go help them out however you can!
 
 ## Licensing
 
 This is free software with no warranty of any kind. Sorry :(
 
-We use the GPL License V3 - [View our License](/LICENSE). Some of our visualisers and our MIDI sounds have their own licenses: [AVS](/rise-avs/THIRD-PARTY.md), [MilkDrop](/rise-milk/THIRD-PARTY.md), [Magnetosphere](/rise-magnetosphere/THIRD-PARTY.md) and [GeneralUser GS](/assets/GeneralUser-GS-LICENSE.txt).
-
-## Downloads and Contribute
-
-The core is already included when you install Rise Player. When there's a newer one, you can update it from **Settings > Components** without having to install the whole app again.
-
-If you'd like to contribute, feel free to submit a pull request. Our [contributing document](https://github.com/raynedotstudio/rise-player-windows/raw/main/docs/CONTRIBUTING.md) is in the Windows repo. If you want to change how something looks, that's in the Windows repo too :)
-
-**Found a bug? [Submit an issue](https://github.com/raynedotstudio/rise-player-windows/issues/new/choose) on the Windows repo, even if you think it's from the core.**
-
-## Credits
-
-**Creators and Development**
-
-* [**Joseph Beattie (@josephbeattie)**](https://github.com/josephbeattie): **Design and Development**
-
-**Projects we use**
-
-* [**mpv and libmpv**](https://github.com/mpv-player/mpv): **Playback**
-* [**yt-dlp**](https://github.com/yt-dlp/yt-dlp): **Links and music videos**
-* [**Unison**](https://github.com/better-lyrics/unison), [**lrcmux**](https://lrcmux.dev) and [**LRCLIB**](https://github.com/tranxuanthang/lrclib): **Lyrics**
-* [**MusicBrainz**](https://musicbrainz.org) and the [**Cover Art Archive**](https://coverartarchive.org): **CD info, artwork and song credits**
-* [**libimobiledevice**](https://libimobiledevice.org): **Apple devices**
-* **MilkDrop 2 and Advanced Visualization Studio by Nullsoft**, and [**vis_avs**](https://github.com/grandchild/vis_avs): **Visualisers**
-* [**Ferrosphere**](https://github.com/p4block/ferrosphere): **Magnetosphere support. Magnetosphere itself was made by Robert Hodgin and The Barbarian Group**
-* **GeneralUser GS**: **MIDI sounds**
-
-Without these projects we wouldn't be able to make Rise Player, so go help them out however you can!
-
-### Notes
-
-**What's in each folder**
-* `rise-core`: most of the code, and all of it works on any platform
-* `rise-ffi`: the C interface that apps use (this is what becomes `rise_core.dll`)
-* `rise-mpv`: playback with libmpv
-* `rise-http`: web requests for streaming services
-* `rise-system`: CD drives, devices, fonts and saved sign ins
-* `rise-desktop`: media keys, casting and File Explorer menus
-* `rise-visual`, `rise-milk`, `rise-avs`, `rise-eel`, `rise-gl` and `rise-magnetosphere`: visualisers
-* `rise-extension` and `rise-extension-sample`: for making your own extensions in Rust or C
+We use the [GPL License V3](/LICENSE). Some of our visualisers and our MIDI sounds have their own licenses: [AVS](/rise-avs/THIRD-PARTY.md), [MilkDrop](/rise-milk/THIRD-PARTY.md), [Magnetosphere](/rise-magnetosphere/THIRD-PARTY.md) and [GeneralUser GS](/assets/GeneralUser-GS-LICENSE.txt).
