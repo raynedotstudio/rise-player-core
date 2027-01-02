@@ -57,7 +57,7 @@ You can see most of what's planned on the issues pages for [Windows](https://git
 The core is already included in Rise Player:
 
 - [Download Rise Player for Windows](https://github.com/raynedotstudio/rise-player-windows/releases/latest)
-- [Build Rise Player for Mac](https://github.com/raynedotstudio/rise-player-swift/blob/main/docs/BUILD.md), as there isn't a download just yet
+- [Download Rise Player for Mac](https://github.com/raynedotstudio/rise-player-swift/releases), which is still experimental
 
 When there's a newer core, you can update it from **Settings > Components** without having to install the whole app again.
 
